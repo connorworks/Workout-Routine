@@ -682,7 +682,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   var ONE_RM = Object.assign({}, ONE_RM_PLAN, recall("wr-1rm") || {});
   var TM = Object.assign({}, TM_PLAN, recall("wr-tm") || {});
   // Shown at the bottom of the Maxes tab; bump it with every update so it's easy to tell which version a phone has.
-  var APP_VERSION = "49 · Nov 30";
+  var APP_VERSION = "50 · Nov 30";
   var TM_NAMES = { squat: "Back squat", bench: "Bench press", trap: "Trap bar deadlift", press: "Strict press", clean: "Power clean" };
   var BARBELL = { squat: true, bench: true, press: true, clean: true };
 
@@ -2135,19 +2135,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
       var t = el("div", "sst"); t.appendChild(el("span", "ssl", x[0])); t.appendChild(el("span", "ssv", x[1])); stats.appendChild(t);
     });
     card.appendChild(stats);
-    var vl = st.vol ? volumeLine(st.vol) : "";
-    if (vl) card.appendChild(el("p", "sumnote", vl));
-    if (st.best.length) {
-      var hi = el("div", "sumbest");
-      hi.appendChild(el("div", "eyebrow", "Heaviest yet"));
-      st.best.forEach(function (b) { var r = el("div", "sbrow"); r.appendChild(el("span", null, b.n)); r.appendChild(el("span", "mono", b.txt)); hi.appendChild(r); });
-      card.appendChild(hi);
-    }
-    var list = el("ul", "sumlist");
-    st.lines.forEach(function (x) { var li = el("li"); li.appendChild(el("span", "n", x.n)); li.appendChild(el("span", "v", x.txt)); list.appendChild(li); });
-    card.appendChild(list);
-    if (st.skipped.length) card.appendChild(el("p", "sumnote", "Skipped: " + st.skipped.join(", ")));
-    if (lg.notes && String(lg.notes).trim()) card.appendChild(el("p", "sumnotes", String(lg.notes).trim()));
+    // Just the totals: no per-set details, records or notes.
     var act = el("div", "sumact");
     var eb = el("button", "editbtn", "Edit workout"); eb.type = "button";
     eb.addEventListener("click", function () { editing[id] = true; render(); scrollToSession(); });
