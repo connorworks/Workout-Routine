@@ -349,7 +349,7 @@ a.wlrow { text-decoration: none; }
 <script>
 (function () {
   "use strict";
-  var VERSION = "39";
+  var VERSION = "40";
 
   // Sample program for ?demo, so anyone can try the app without a coach's sheet.
   var DEMO_DATA = {
@@ -397,7 +397,7 @@ a.wlrow { text-decoration: none; }
   function localApi(u) { return u && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u) ? u : ""; }
   var WHO = DEMO ? "demo" : (cfg.c || "");
   var API = DEMO ? "" : (cfg.api || (cfg.k ? "https://script.google.com/macros/s/" + encodeURIComponent(cfg.k) + "/exec" : ""));
-  var DKEY = "coach-data-" + WHO, LKEY = "coach-logs-" + WHO, QKEY = "coach-queue-" + WHO;
+  var DKEY = "coach-data-" + WHO, LKEY = "coach-logs-" + WHO, QKEY = "coach-queue-" + WHO, FKEY = "coach-fetched-" + WHO;
 
   // ---------- Strava ----------
   // A client can connect their own Strava; their activities show only in their app (never in the coach's Sheet).
@@ -742,6 +742,7 @@ a.wlrow { text-decoration: none; }
         loadError = "";
         var changed = JSON.stringify(res) !== JSON.stringify(data);
         data = res; M = null; R = null; PL = null;
+        FETCHED = Date.now(); try { localStorage.setItem(FKEY, String(FETCHED)); } catch (e) {}
         // A reset has reached the sheet once the sheet no longer shows the workout as started.
         Object.keys(logs).forEach(function (id) { if (logs[id].cleared && !queue[id] && !remoteStarted(id)) delete logs[id].cleared; });
         save(DKEY, data);
@@ -1029,15 +1030,20 @@ a.wlrow { text-decoration: none; }
   function offWeeks() {
     var out = {};
     Object.keys(remote()).forEach(function (id) { if (/^off-/.test(id) && remote()[id].status === "Skipped") out[id.slice(4)] = 1; });
-    Object.keys(logs).forEach(function (id) { if (!/^off-/.test(id)) return; if (logs[id].status === "Skipped") out[id.slice(4)] = 1; else delete out[id.slice(4)]; });
+    Object.keys(logs).forEach(function (id) { if (!/^off-/.test(id) || sheetWins(id, logs[id])) return; if (logs[id].status === "Skipped") out[id.slice(4)] = 1; else delete out[id.slice(4)]; });
     return out;
   }
   function setWeekOff(mon, on) {
     var id = "off-" + mon;
-    logs[id] = { items: {}, notes: "", status: on ? "Skipped" : "Undone", date: mon };
+    logs[id] = { items: {}, notes: "", status: on ? "Skipped" : "Undone", date: mon, at: Date.now() };
     save(LKEY, logs); PL = null; queueSync(id, true); render(); window.scrollTo(0, 0);
   }
 
+  // Workouts dated inside the week starting mon (say, moved into a pushed week). Such a week isn't really off.
+  function busyWeek(mon) {
+    var end = isoDay(addDays(parseISO(mon), 6));
+    return model().sessions.some(function (x) { var d = dateOf(x.id); return !x.opt && d && d >= mon && d <= end; });
+  }
   function weekOffCard() {
     if (!plan().on || !model().sessions.some(function (x) { return !x.opt && !isDone(x.id); })) return null;
     var off = offWeeks(), t = isoDay(), thisMon = isoDay(mondayOf(parseISO(t))), nextMon = isoDay(addDays(parseISO(thisMon), 7));
@@ -1047,7 +1053,7 @@ a.wlrow { text-decoration: none; }
       b.addEventListener("click", function () { setWeekOff(mon, false); });
       box.appendChild(b);
     };
-    if (off[thisMon]) undo(thisMon, "this week");
+    if (off[thisMon] && !busyWeek(thisMon)) undo(thisMon, "this week");
     if (off[nextMon]) undo(nextMon, "next week");
     // What would move if this week were pushed: workouts not done this week, and any missed ones.
     var end = isoDay(addDays(parseISO(thisMon), 6));
@@ -1106,7 +1112,16 @@ a.wlrow { text-decoration: none; }
     });
     return PL;
   }
-  function movedOf(id) { var lg = logs[id]; if (lg && "moved" in lg) return lg.moved || ""; remote(); return MV[id] || ""; }
+  // A schedule change (a move, a pushed week) made on this phone wins until it has reached the sheet and the
+  // sheet has been read again; after that the sheet decides, so the coach can fix a schedule from the sheet.
+  var FETCHED = Number(load(FKEY)) || 0;
+  function sheetWins(id, lg) { return !DEMO && !queue[id] && FETCHED > (lg.at || 0); }
+  function movedOf(id) {
+    var lg = logs[id];
+    remote();
+    if (lg && "moved" in lg && !(sheetWins(id, lg) && !localStarted(lg))) return lg.moved || "";
+    return MV[id] || "";
+  }
   function plannedOf(id) { return plan().at[id] || ""; }
   // A started or finished workout sits on the day it was done; otherwise a move wins over the plan.
   function dateOf(id) {
@@ -1128,7 +1143,7 @@ a.wlrow { text-decoration: none; }
   }
   function moveTo(s, iso) {
     var lg = logOf(s.id);
-    lg.moved = iso === plannedOf(s.id) ? null : iso;
+    lg.moved = iso === plannedOf(s.id) ? null : iso; lg.at = Date.now();
     save(LKEY, logs); queueSync(s.id, true);
   }
 
@@ -1242,7 +1257,7 @@ a.wlrow { text-decoration: none; }
       if (missed.length) viewEl.appendChild(missedCard(missed));
       var up = upcoming(), rc = el("section", "card");
       var first = up && up.id === m.sessions[0].id && !m.sessions.some(function (x) { return isStarted(x.id) || isDone(x.id); });
-      var offNow = offWeeks()[isoDay(mondayOf(parseISO(isoDay())))];
+      var mon0 = isoDay(mondayOf(parseISO(isoDay()))), offNow = offWeeks()[mon0] && !busyWeek(mon0);
       rc.appendChild(el("div", "eyebrow", offNow ? "Week off · back " + fmtDay(dateOf(up ? up.id : "")) : first ? "Your program starts " + fmtDay(dateOf(up.id)) : "Rest day"));
       if (up) {
         rc.appendChild(el("h2", null, up.title));
