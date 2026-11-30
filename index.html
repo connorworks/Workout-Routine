@@ -199,6 +199,8 @@ p { margin: 0; }
 .woffbtns { display: flex; gap: 10px; }
 .pushbox { align-items: center; text-align: center; margin: 4px 0 0; }
 .pushbox .woffbtns { width: 100%; }
+.budget { margin: 2px 0 6px; display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.budget span { font-size: 13px; color: var(--muted); }
 .golist { list-style: none; margin: 0; padding: 0; text-align: left; width: 100%; font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
 .golist b { display: inline-block; min-width: 112px; }
 .woff .btn { min-height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--sunk); color: var(--ink); font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; padding: 0 14px; }
@@ -680,7 +682,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   var ONE_RM = Object.assign({}, ONE_RM_PLAN, recall("wr-1rm") || {});
   var TM = Object.assign({}, TM_PLAN, recall("wr-tm") || {});
   // Shown at the bottom of the Maxes tab; bump it with every update so it's easy to tell which version a phone has.
-  var APP_VERSION = "48 · Nov 30";
+  var APP_VERSION = "49 · Nov 30";
   var TM_NAMES = { squat: "Back squat", bench: "Bench press", trap: "Trap bar deadlift", press: "Strict press", clean: "Power clean" };
   var BARBELL = { squat: true, bench: true, press: true, clean: true };
 
@@ -741,7 +743,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
           { k: "csrow", n: "Chest-supported DB row", rx: "2 × 12", note: "Pause 2 seconds at the top.", log: "load" },
           { k: "hamcurl", n: "Stability-ball hamstring curl", rx: "2 × 12" } ] },
         { t: "D", name: "Finisher · 10 min", rest: "", items: [
-          { k: "fin", n: "Bike sprints + core", rx: "", note: "Echo bike 6 × (20 sec all-out, 40 sec easy). Then 2 rounds: 10 hanging knee raises, 20-second side plank each side.", log: "score", ph: "total cals", timer: { type: "intervals", work: 20, rest: 40, rounds: 6, labels: ["Echo bike · all-out"], restLabel: "Easy spin" } } ] } ] },
+          { k: "fin", n: "Bike sprints", rx: "", note: "Echo bike 10 × (20 sec all-out, 40 sec easy).", log: "score", ph: "total cals", timer: { type: "intervals", work: 20, rest: 40, rounds: 10, labels: ["Echo bike · all-out"], restLabel: "Easy spin" } } ] } ] },
       { test: true, blocks: [
         { t: "A", name: "Squat test", rest: "Rest 3–4 min before singles", items: [
           { k: "squat", n: "Back squat", main: "squat", sets: [[3,75],[1,85],[1,90],[1,95]], backoff: [[5,75]], note: PR_NOTE, log: "top" } ] },
@@ -795,7 +797,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
           { k: "press", n: "Strict press", main: "press", sets: S(3,4,80), log: "top" },
           { k: "pullup", n: "Weighted pull-up", rx: "3 × 5", log: "load" } ] },
         { t: "D", name: "Finisher · 8 min", rest: "", items: [
-          { k: "fin", n: "EMOM 8", rx: "", note: "Odd minutes: 12/10 cal Ski erg. Even minutes: 10 V-ups.", log: "score", ph: "total cals", timer: { type: "emom", min: 8, labels: ["12/10 cal Ski erg", "10 V-ups"] } } ] } ] },
+          { k: "fin", n: "EMOM 8", rx: "", note: "Odd minutes: 12/10 cal Ski erg. Even minutes: 8 burpees.", log: "score", ph: "total cals", timer: { type: "emom", min: 8, labels: ["12/10 cal Ski erg", "8 burpees"] } } ] } ] },
       { test: true, blocks: [
         { t: "A", name: "Power", rest: "Rest 2 min", items: [
           { k: "clean", n: "Power clean", main: "clean", sets: [[2,80],[2,85],[1,90],[1,90]], note: "Crisp and fast. Stop when technique slows down.", log: "top" } ] },
@@ -892,7 +894,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
         { t: "C", name: "Core · 3 rounds", rest: "", items: [
           { k: "tgu", n: "Spring Training sandbag series", rx: "", note: "Turkish sit-up × 5, Little Big × 10, Russian twist × 10 each side." } ] },
         { t: "D", name: "Metcon · 16 min", rest: "", items: [
-          { k: "metcon", n: "30 on / 30 off × 16", rx: "", note: "Rotate 4 times: Echo bike, DB thrusters (35 lb), Ski erg, hanging knee raises.", log: "score", ph: "total cals", timer: { type: "intervals", work: 30, rest: 30, rounds: 16, labels: ["Echo bike", "DB thrusters (35 lb)", "Ski erg", "Hanging knee raises"] } } ] } ] },
+          { k: "metcon", n: "30 on / 30 off × 16", rx: "", note: "Rotate 4 times: Echo bike, DB thrusters (35 lb), Ski erg, KB swings (53 lb).", log: "score", ph: "total cals", timer: { type: "intervals", work: 30, rest: 30, rounds: 16, labels: ["Echo bike", "DB thrusters (35 lb)", "Ski erg", "KB swings (53 lb)"] } } ] } ] },
       { test: true, blocks: [
         { t: "A", name: "Trap bar test", rest: "Rest 3–4 min before singles", items: [
           { k: "trap", n: "Trap bar deadlift", main: "trap", sets: [[3,75],[1,85],[1,90],[1,95]], note: PR_NOTE, log: "top" } ] },
@@ -1871,6 +1873,55 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     return box;
   }
 
+  // How long to budget for a session: warm-up, each set's work plus its listed rest, a ramp-up before the
+  // main lift, timed pieces at their clock, the ab video's length, sauna, and a minute between blocks.
+  function restRange(str) {
+    var m = String(str || "").match(/(\d+)(½)?(?:\s*[–-]\s*(\d+)(½)?)?\s*(min|sec)/);
+    if (!m) return 0;
+    var a = +m[1] + (m[2] ? 0.5 : 0), b = m[3] ? +m[3] + (m[4] ? 0.5 : 0) : a;
+    return ((a + b) / 2) * (m[5] === "min" ? 60 : 1);
+  }
+  function budgetOf(s, id) {
+    var parts = { "Warm-up": 0, "Lifting": 0, "Finisher": 0, "Abs": 0, "Sauna": 0 }, blocks = 0;
+    (s.blocks || []).forEach(function (b) {
+      var name = b.name || "", rest = restRange(b.rest), sec = 0, key = "Lifting";
+      if (b.t === "W") { parts["Warm-up"] += 7; return; }
+      blocks++;
+      b.items.forEach(function (it) {
+        var tm = it.timer, txt = (it.rx || "") + " " + (it.n || "");
+        if (it.k === "abs") { var v = AB_VIDEOS[absPick[id] != null ? absPick[id] : absDefault(id)]; parts["Abs"] += v ? v.min : 8; key = null; return; }
+        if (/sauna/i.test(it.n || "")) { parts["Sauna"] += (parseInt(it.rx, 10) || 15); key = null; return; }
+        if (/sometime this week/i.test(it.note || "")) { key = null; return; }
+        if (tm) {
+          key = "Finisher";
+          if (tm.type === "emom" || tm.type === "amrap") sec += (tm.min || 10) * 60;
+          else if (tm.type === "intervals") sec += ((tm.work || 0) + (tm.rest || 0)) * (tm.rounds || 1);
+          else if (tm.type === "fortime") sec += (tm.cap || 10) * 60;
+          return;
+        }
+        if (/finisher|metcon|sprint|conditioning/i.test(name)) { key = "Finisher"; var bm = name.match(/(\d+)\s*min/); sec += (bm ? +bm[1] : 10) * 60; return; }
+        var n = it.sets && it.sets.length ? expandSets(it).length : roundsOf(it, b);
+        var work = it.sets && it.sets.length ? 50 : (it.rx ? 45 : 90);
+        if (it.main) sec += 300;                                  // ramp-up sets before the working sets
+        sec += n * work;
+        if (b.items.length === 1) sec += Math.max(0, n - 1) * rest;
+      });
+      // A superset rests once per round, after the last exercise.
+      if (b.items.length > 1 && key === "Lifting") sec += Math.max(0, roundsOf(b.items[0], b) - 1) * rest;
+      if (key) parts[key] += sec / 60;
+    });
+    var total = 0; Object.keys(parts).forEach(function (k) { total += parts[k]; });
+    total += blocks;                                               // a minute to set up between blocks
+    return { total: Math.ceil(total / 5) * 5, parts: parts };
+  }
+  function budgetLine(s, id) {
+    var b = budgetOf(s, id), bits = [];
+    Object.keys(b.parts).forEach(function (k) { var m = Math.round(b.parts[k]); if (m > 0) bits.push(k + " " + m); });
+    var p = el("p", "budget");
+    p.appendChild(el("b", null, "Budget about " + b.total + " min"));
+    if (bits.length) p.appendChild(el("span", null, bits.join(" · ")));
+    return p;
+  }
   function renderSession(pick) {
     var ex = pick.extra ? extraById(pick.extra) : null;
     var w = ex ? null : WEEKS[pick.week - 1];
@@ -1892,7 +1943,8 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     var isTravel = s && s.travel;
     if (currentLog(id).done && !editing[id]) return renderSummary(card, head, s, id, isTravel ? TRAVEL.title : meta.title);
     head.appendChild(el("h2", null, isTravel ? TRAVEL.title : meta.title));
-    if (isTravel) head.appendChild(el("p", "meta", "Away from " + (SETTINGS.gym || "the gym") + " · " + TRAVEL.dur));
+    head.appendChild(budgetLine(s, id));
+    if (isTravel) head.appendChild(el("p", "meta", "Away from " + (SETTINGS.gym || "the gym")));
     if (!ex) head.appendChild(moveBox(pick));
     head.appendChild(runBox(id));
     card.appendChild(head);
