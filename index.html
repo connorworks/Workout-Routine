@@ -199,6 +199,8 @@ p { margin: 0; }
 .woffbtns { display: flex; gap: 10px; }
 .pushbox { align-items: center; text-align: center; margin: 4px 0 0; }
 .pushbox .woffbtns { width: 100%; }
+.golist { list-style: none; margin: 0; padding: 0; text-align: left; width: 100%; font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
+.golist b { display: inline-block; min-width: 112px; }
 .woff .btn { min-height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--sunk); color: var(--ink); font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; padding: 0 14px; }
 .woff .btn:not(.ghost) { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .woffbtns .btn { flex: 1; }
@@ -678,7 +680,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   var ONE_RM = Object.assign({}, ONE_RM_PLAN, recall("wr-1rm") || {});
   var TM = Object.assign({}, TM_PLAN, recall("wr-tm") || {});
   // Shown at the bottom of the Maxes tab; bump it with every update so it's easy to tell which version a phone has.
-  var APP_VERSION = "47 · Nov 26";
+  var APP_VERSION = "48 · Nov 30";
   var TM_NAMES = { squat: "Back squat", bench: "Bench press", trap: "Trap bar deadlift", press: "Strict press", clean: "Power clean" };
   var BARBELL = { squat: true, bench: true, press: true, clean: true };
 
@@ -1113,36 +1115,84 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     return { block: BLOCK, starts: out };
   }
   function weekOffDone() { var o = recall(WOFF_KEY); if (o) { o.synced = true; store(WOFF_KEY, o); } }
-  // Same idea as the coach app: once you've missed 2 or more lifts this week, a quiet link on Today
-  // pushes the lifts left this week (missed ones too) to next week; every later week follows a week later.
+  // "Behind? Pick up where you left off" (same idea as the coach app). Once 2 or more lifts are missed, the
+  // unfinished lifts go on the days from today, in order, keeping their planned day where they still can.
+  // Last week's missed lifts are finished this week and this week's program starts next Monday; if this week's
+  // lifts don't fit by Sunday, they run into next week and the following weeks start a week later.
+  var PICK_KEY = "ptb-pickup";
+  function pickPlan() {
+    var cur = null;
+    WEEKS.forEach(function (w) { var st = w.start, en = iso(addDays(parseISO(st), weekSpan(w.n) - 1)); if (today >= st && today <= en) cur = w; });
+    if (!cur) return null;
+    var open = function (n) { return weekLifts(n).filter(function (x) { var id = docId(x.week, x.lift); return !(logs[id] || {}).done && !liftStarted(id); }); };
+    var missedIn = function (n) { var st = parseISO(WEEKS[n - 1].start); return open(n).filter(function (x) { return iso(addDays(st, x.d)) < today; }); };
+    var touched = function (n) { return weekLifts(n).some(function (x) { var id = docId(x.week, x.lift); return (logs[id] || {}).done || liftStarted(id); }); };
+    var doneToday = weekLifts(cur.n).concat(cur.n > 1 ? weekLifts(cur.n - 1) : []).some(function (x) { var lg = logs[docId(x.week, x.lift)] || {}; return lg.done && lg.doneAt && etDate(lg.doneAt) === today; });
+    var fromDay = doneToday ? iso(addDays(parseISO(today), 1)) : today;
+    var prev = WEEKS[cur.n - 2], offIn = Math.round((parseISO(today) - parseISO(cur.start)) / 86400000);
+    // Last week's misses, when this week hasn't started and we're still in its first calendar week.
+    if (prev && offIn <= 6 && !touched(cur.n) && missedIn(prev.n).length && missedIn(prev.n).length + missedIn(cur.n).length >= 2) {
+      var pa = layPick(prev, open(prev.n).map(function (x) { return { x: x, pref: planDay(x.week, x.lift) + 7 }; }), fromDay, cur, true);
+      if (pa) return pa;
+    }
+    if (missedIn(cur.n).length >= 2) return layPick(cur, open(cur.n).map(function (x) { return { x: x, pref: planDay(x.week, x.lift) }; }), fromDay, cur, false);
+    return null;
+  }
+  function layPick(wk, pend, fromDay, cur, week0) {
+    var base, shiftFrom = week0 ? cur.n : 0;
+    pend.sort(function (a, b) { return a.x.lift - b.x.lift; });
+    base = parseISO(wk.start);
+    var from = Math.round((parseISO(fromDay) - base) / 86400000);
+    var lastIn = week0 ? Math.round((addDays(parseISO(cur.start), 6) - base) / 86400000) : 6;
+    // Lifts still started (not done) keep their days.
+    var busy = {}; weekLifts(wk.n).forEach(function (x) { if (liftStarted(docId(x.week, x.lift))) busy[x.d] = 1; });
+    var days = function (last) { var o = []; for (var i = from; i <= last; i++) if (!busy[i]) o.push(i); return o; };
+    var av = days(lastIn);
+    if (av.length < pend.length && !week0) { av = days(13); shiftFrom = wk.n + 1; }
+    if (av.length < pend.length) return null;
+    var j = 0, out = [];
+    pend.forEach(function (p, i) {
+      var maxJ = av.length - (pend.length - i), k = j;
+      while (k < maxJ && av[k] < p.pref) k++;
+      out.push({ x: p.x, day: iso(addDays(base, av[k])) }); j = k + 1;
+    });
+    if (shiftFrom > WEEKS.length) shiftFrom = 0;
+    return { wk: wk, lifts: out, shiftFrom: shiftFrom };
+  }
   function weekOffCard() {
     var box = el("div", "woff pushbox");
-    // Undo: today sits in the gap a push made (the week before was 14+ days earlier).
-    var nxt = null; WEEKS.forEach(function (w) { if (!nxt && w.start > today) nxt = w; });
-    var prv = nxt && WEEKS[nxt.n - 2], cur = null;
-    WEEKS.forEach(function (w) { if (today >= w.start && today <= iso(addDays(parseISO(w.start), 6))) cur = w; });
-    if (!cur && prv && Math.round((parseISO(nxt.start) - parseISO(prv.start)) / 86400000) >= 14 && iso(addDays(parseISO(nxt.start), -7)) <= today) {
-      var ub = el("button", "linkbtn", "Undo: put this week back"); ub.type = "button";
-      ub.addEventListener("click", function () { shiftWeeks(nxt.n, -7); weekSel = nxt.n; });
+    var rec = recall(PICK_KEY);
+    if (rec && rec.block === BLOCK && iso(addDays(parseISO(rec.day), -((parseISO(rec.day).getUTCDay() + 6) % 7))) === iso(addDays(parseISO(today), -((parseISO(today).getUTCDay() + 6) % 7)))) {
+      var ub = el("button", "linkbtn", "Undo: put the schedule back"); ub.type = "button";
+      ub.addEventListener("click", function () {
+        Object.keys(rec.moves).forEach(function (id) { var was = rec.moves[id]; editLog(id, function (d) { if (was) d.moved = was; else delete d.moved; }, true); });
+        store(PICK_KEY, null);
+        if (rec.shiftFrom) shiftWeeks(rec.shiftFrom, -7); else { nowPick = pickNow(); render(); }
+      });
       box.appendChild(ub);
       return box;
     }
-    if (!cur) return null;
-    var lifts = weekLifts(cur.n), start = parseISO(cur.start);
-    var open = lifts.filter(function (x) { var id = docId(x.week, x.lift); return !(logs[id] || {}).done && !liftStarted(id); });
-    var missed = open.filter(function (x) { return iso(addDays(start, x.d)) < today; });
-    if (missed.length < 2 || !open.length) return null;
-    var nextMon = addDays(start, 7), last = WEEKS[WEEKS.length - 1];
-    var b = el("button", "linkbtn", "Behind? Push " + (open.length === 1 ? "this lift" : "these " + open.length + " lifts") + " to next week"); b.type = "button";
+    var pp = pickPlan();
+    if (!pp) return null;
+    var b = el("button", "linkbtn", "Behind? Pick up where you left off"); b.type = "button";
     b.addEventListener("click", function () {
       box.innerHTML = "";
-      box.appendChild(el("p", "muted", "Your " + open.length + " remaining " + (open.length === 1 ? "lift" : "lifts") + " (" +
-        open.map(function (x) { return LIFT_META[x.lift].label; }).join(", ") + ") move to next week: Week " + cur.n + " restarts " + longDay(nextMon) +
-        ". Every later week moves back too, so the block ends " + longDay(addDays(parseISO(last.start), 13)) + "."));
+      var list = el("ul", "golist");
+      pp.lifts.forEach(function (o) { var li = el("li"); li.appendChild(el("b", null, longDay(parseISO(o.day)).replace(/,? \d{4}$/, ""))); li.appendChild(document.createTextNode(" Week " + o.x.week + " · " + LIFT_META[o.x.lift].label + " · " + LIFT_META[o.x.lift].title)); list.appendChild(li); });
+      var nxW = pp.shiftFrom ? WEEKS[pp.shiftFrom - 1] : null, last = WEEKS[WEEKS.length - 1];
+      box.appendChild(el("p", "muted", "Your unfinished lifts go first" + (nxW ? ". Week " + nxW.n + " starts " + longDay(addDays(parseISO(nxW.start), 7)) + " and the block ends " + longDay(addDays(parseISO(last.start), 13)) : "") + ":"));
+      box.appendChild(list);
       var row = el("div", "woffbtns");
       var no = el("button", "btn ghost", "Cancel"); no.type = "button"; no.addEventListener("click", function () { render(); });
-      var yes = el("button", "btn", "Push to next week"); yes.type = "button";
-      yes.addEventListener("click", function () { shiftWeeks(cur.n, 7); weekSel = cur.n; });
+      var yes = el("button", "btn", "Pick up"); yes.type = "button";
+      yes.addEventListener("click", function () {
+        var moves = {};
+        pp.lifts.forEach(function (o) { var id = docId(o.x.week, o.x.lift); moves[id] = currentLog(id).moved || null; editLog(id, function (d) { d.moved = o.day; }, true); });
+        store(PICK_KEY, { block: BLOCK, day: today, moves: moves, shiftFrom: pp.shiftFrom });
+        sel = null;
+        if (pp.shiftFrom) shiftWeeks(pp.shiftFrom, 7); else { nowPick = pickNow(); render(); }
+        window.scrollTo(0, 0);
+      });
       row.appendChild(no); row.appendChild(yes); box.appendChild(row);
     });
     box.appendChild(b);
@@ -1219,6 +1269,8 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
       d[5] = [{ kind: "travel", name: "O Circuit trek" }];
       d[6] = [{ kind: "travel", name: "O Circuit trek" }];
     }
+    // A week that runs into the next calendar week: those days get the usual weekly classes.
+    for (var xd = 7; xd < weekSpan(w); xd++) d[xd] = d[xd - 7].filter(function (e) { return e.kind === "class"; });
     // Each lift sits on exactly one day: where it was moved (or done), else its planned day.
     // "lost" marks the days a lift left, so the Week tab can drop them.
     var lost = {};
@@ -1398,12 +1450,25 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   function docId(w, l) { return "w" + w + "-l" + l; }
   function idOf(p) { return p.extra ? p.extra : docId(p.week, p.lift); }
   // A lift can be moved to another day of its week; the move is saved on its log as "moved".
+  // Days in a program week: 7, or up to 14 when the next week starts later (lifts finished after picking up).
+  function weekSpan(n) {
+    var w = WEEKS[n - 1], nx = WEEKS[n];
+    if (!w) return 7;
+    if (nx) return Math.max(7, Math.min(14, Math.round((parseISO(nx.start) - parseISO(w.start)) / 86400000)));
+    for (var l = 1; l <= 4; l++) {
+      var lg = (typeof drafts !== "undefined" && drafts[docId(n, l)]) || (typeof logs !== "undefined" && logs[docId(n, l)]) || {};
+      var m = lg.done && lg.doneAt ? etDate(lg.doneAt) : lg.moved;
+      if (m && Math.round((parseISO(m) - parseISO(w.start)) / 86400000) >= 7) return 14;
+    }
+    return 7;
+  }
   function liftDayIdx(w, l) {
     var lg = (typeof drafts !== "undefined" && drafts[docId(w, l)]) || (typeof logs !== "undefined" && logs[docId(w, l)]) || {};
     // A finished session sits on the day it was done; otherwise a manual move wins.
     var m = lg.done && lg.doneAt ? etDate(lg.doneAt) : lg.moved;
-    if (m) { var d = Math.round((parseISO(m) - parseISO(WEEKS[w - 1].start)) / 86400000); if (d >= 0 && d <= 6) return d; }
-    if (lg.moved) { var d2 = Math.round((parseISO(lg.moved) - parseISO(WEEKS[w - 1].start)) / 86400000); if (d2 >= 0 && d2 <= 6) return d2; }
+    var span = weekSpan(w);
+    if (m) { var d = Math.round((parseISO(m) - parseISO(WEEKS[w - 1].start)) / 86400000); if (d >= 0 && d < span) return d; }
+    if (lg.moved) { var d2 = Math.round((parseISO(lg.moved) - parseISO(WEEKS[w - 1].start)) / 86400000); if (d2 >= 0 && d2 < span) return d2; }
     return planDay(w, l);
   }
   // The day the plan puts a lift on: the session's own day (0 = Mon ... 5 = Sat), else the lift's usual day.
@@ -1500,7 +1565,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   // ---------- Today ----------
   function todayEntries() {
     for (var i = 0; i < WEEKS.length; i++) {
-      var st = WEEKS[i].start, end = iso(addDays(parseISO(st), 6));
+      var st = WEEKS[i].start, end = iso(addDays(parseISO(st), weekSpan(WEEKS[i].n) - 1));
       if (today >= st && today <= end) {
         var idx = Math.round((parseISO(today) - parseISO(st)) / 86400000);
         return { week: WEEKS[i].n, ents: dayEntries(WEEKS[i].n)[idx] };
@@ -1734,7 +1799,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     row.appendChild(vb);
     // A lift can only move within its own week, so Do it today shows when today is in that week.
     var ws = WEEKS[nx.week - 1].start, ti = Math.round((parseISO(today) - parseISO(ws)) / 86400000);
-    if (ti >= 0 && ti <= 6) {
+    if (ti >= 0 && ti < weekSpan(nx.week)) {
       var nb = el("button", "btn", "Do it today"); nb.type = "button";
       nb.addEventListener("click", function () { var p = { week: nx.week, lift: nx.lift }; editLog(docId(p.week, p.lift), function (d) { d.moved = today; }, true); sel = null; nowPick = p; render(); window.scrollTo(0, 0); });
       row.appendChild(nb);
@@ -2046,7 +2111,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     var w = WEEKS[pick.week - 1], id = docId(pick.week, pick.lift), cur = liftDayIdx(pick.week, pick.lift), def = planDay(pick.week, pick.lift);
     var fin = currentLog(id).done && currentLog(id).doneAt;
     var box = el("div", "move");
-    var t = el("button", "linkbtn", fin || cur === def ? "Move to another day" : "Moved to " + DOW[cur] + " · change");
+    var t = el("button", "linkbtn", fin || cur === def ? "Move to another day" : "Moved to " + longDay(addDays(parseISO(w.start), cur)) + " · change");
     t.type = "button"; t.setAttribute("aria-expanded", "false");
     var row = el("div", "mvdays"); row.hidden = true;
     for (var i = 0; i < 7; i++) (function (i) {

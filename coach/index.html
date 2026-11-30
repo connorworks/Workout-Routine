@@ -289,6 +289,8 @@ body.kp-open .rest { bottom: var(--kph, 360px); z-index: 36; }
 .welcome .steps .ico { vertical-align: -3px; color: var(--accent); }
 .weekoff { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 4px 12px; text-align: center; }
 .weekoff .btnrow { width: 100%; }
+.golist { list-style: none; margin: 0; padding: 0; text-align: left; width: 100%; font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
+.golist b { display: inline-block; min-width: 92px; }
 .wlog { gap: 0; }
 .wlog h3 { margin-bottom: 6px; }
 .wlrow { display: grid; grid-template-columns: 72px 1fr; align-items: baseline; gap: 14px; width: 100%; background: none; border: none; border-top: 1px solid var(--line); padding: 16px 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
@@ -349,7 +351,7 @@ a.wlrow { text-decoration: none; }
 <script>
 (function () {
   "use strict";
-  var VERSION = "40";
+  var VERSION = "41";
 
   // Sample program for ?demo, so anyone can try the app without a coach's sheet.
   var DEMO_DATA = {
@@ -669,6 +671,7 @@ a.wlrow { text-decoration: none; }
   function rowsFor(id) {
     if (/^act-/.test(id)) { var ac = logs[id]; return ac ? [[id, ac.date, "", "", ac.title, ac.status, "", "", "", "", "", false, ac.notes || "", "", ac.minutes != null ? ac.minutes : ""]] : []; }
     if (/^off-/.test(id)) { var o = logs[id]; return o ? [[id, id.slice(4), "", "", "Week off", o.status, "", "", "", "", "", false, "", "", ""]] : []; }
+    if (/^go-/.test(id)) { var g0 = logs[id]; return g0 ? [[id, id.slice(3), "", "", "Picked up", g0.status, "", "", "", "", "", false, "", "", ""]] : []; }
     var s = model().byId[id], lg = logs[id];
     if (!s || !lg) return [];
     if (!localStarted(lg)) return lg.moved ? [[id, lg.moved, s.week, s.day, s.title, "Moved", "", "", "", "", "", false, "", "", ""]] : [];
@@ -1044,51 +1047,58 @@ a.wlrow { text-decoration: none; }
     var end = isoDay(addDays(parseISO(mon), 6));
     return model().sessions.some(function (x) { var d = dateOf(x.id); return !x.opt && d && d >= mon && d <= end; });
   }
+  // "Pick up where you left off": a dated marker (id go-<date>, status Resumed) that re-lays every workout not
+  // done yet, in program order, on the training days from that date. Missed ones come first; the rest follow.
+  function goMarks() {
+    var out = {};
+    Object.keys(remote()).forEach(function (id) { if (/^go-/.test(id) && remote()[id].status === "Resumed") out[id.slice(3)] = 1; });
+    Object.keys(logs).forEach(function (id) { if (!/^go-/.test(id) || sheetWins(id, logs[id])) return; if (logs[id].status === "Resumed") out[id.slice(3)] = 1; else delete out[id.slice(3)]; });
+    return out;
+  }
+  function setGo(day, on) {
+    var id = "go-" + day;
+    logs[id] = { items: {}, notes: "", status: on ? "Resumed" : "Undone", date: day, at: Date.now() };
+    save(LKEY, logs); PL = null; queueSync(id, true); render(); window.scrollTo(0, 0);
+  }
   function weekOffCard() {
-    if (!plan().on || !model().sessions.some(function (x) { return !x.opt && !isDone(x.id); })) return null;
-    var off = offWeeks(), t = isoDay(), thisMon = isoDay(mondayOf(parseISO(t))), nextMon = isoDay(addDays(parseISO(thisMon), 7));
+    if (!plan().on) return null;
+    var t = isoDay(), thisMon = isoDay(mondayOf(parseISO(t))), go = goMarks();
     var box = el("div", "weekoff");
-    var undo = function (mon, label) {
-      var b = el("button", "linkbtn", "Undo: put " + label + " back"); b.type = "button";
-      b.addEventListener("click", function () { setWeekOff(mon, false); });
-      box.appendChild(b);
-    };
-    if (off[thisMon] && !busyWeek(thisMon)) undo(thisMon, "this week");
-    if (off[nextMon]) undo(nextMon, "next week");
-    // What would move if this week were pushed: workouts not done this week, and any missed ones.
-    var end = isoDay(addDays(parseISO(thisMon), 6));
-    var left = model().sessions.filter(function (x) {
-      if (x.opt || isDone(x.id) || isStarted(x.id)) return false;
-      var d = dateOf(x.id); return d && (d <= end);
-    });
-    var mon = null, lab = "";
-    // Only offered once they've missed 2 or more workouts.
-    var missedN = model().sessions.filter(function (x) { return isMissed(x.id); }).length;
-    if (!off[thisMon] && left.length && missedN >= 2) { mon = thisMon; lab = "this week"; }
-    if (mon) {
-      var ask = mon === thisMon ? "Behind? Push " + (left.length === 1 ? "this workout" : "these " + left.length + " workouts") + " to next week" : "Need a break? Skip next week";
-      var b = el("button", "linkbtn", ask); b.type = "button";
-      b.addEventListener("click", function () {
-        box.innerHTML = "";
-        var msg = mon === thisMon
-          ? "Your " + left.length + " remaining " + (left.length === 1 ? "workout" : "workouts") + " (" + left.map(function (x) { return sessLabel(x).replace(/^Week /, "Wk ") + " " + x.title.split(" · ")[0]; }).join(", ") + ") start again " + fmtDay(nextMon) + ", and the rest of the program follows on your usual days."
-          : "No workouts " + fmtDay(mon) + " to " + fmtDay(isoDay(addDays(parseISO(mon), 6))) + ". Everything after moves a week later.";
-        box.appendChild(el("p", "muted", msg));
-        var row = el("div", "btnrow");
-        var no = el("button", "btn ghost", "Cancel"); no.type = "button"; no.addEventListener("click", function () { render(); });
-        var yes = el("button", "btn", mon === thisMon ? "Push to next week" : "Skip next week"); yes.type = "button";
-        yes.addEventListener("click", function () { setWeekOff(mon, true); });
-        row.appendChild(no); row.appendChild(yes); box.appendChild(row);
-      });
-      box.appendChild(b);
+    // Undo for the rest of the week it was used.
+    var mine = Object.keys(go).filter(function (d) { return d >= thisMon && d <= t; }).sort().pop();
+    if (mine) {
+      var ub = el("button", "linkbtn", "Undo: put the schedule back"); ub.type = "button";
+      ub.addEventListener("click", function () { setGo(mine, false); });
+      box.appendChild(ub);
+      return box;
     }
-    return box.childNodes.length ? box : null;
+    // Only offered once they've missed 2 or more workouts.
+    var missed = model().sessions.filter(function (x) { return isMissed(x.id); });
+    if (missed.length < 2) return null;
+    // Start today, unless a workout was already done or started today.
+    var from = model().sessions.some(function (x) { return (isDone(x.id) || isStarted(x.id)) && dateOf(x.id) === t; }) ? isoDay(addDays(parseISO(t), 1)) : t;
+    var b = el("button", "linkbtn", "Behind? Pick up where you left off"); b.type = "button";
+    b.addEventListener("click", function () {
+      box.innerHTML = "";
+      var np = buildPlan(from), ids = model().sessions.filter(function (x) { return np.relaid[x.id]; });
+      var list = el("ul", "golist");
+      ids.slice(0, 4).forEach(function (x) { var li = el("li"); li.appendChild(el("b", null, fmtDay(np.at[x.id]))); li.appendChild(document.createTextNode(" " + sessLabel(x).replace(/^Week /, "Wk ") + " · " + x.title.split(" · ")[0])); list.appendChild(li); });
+      var nw = ids.filter(function (x, i) { return i && String(x.week) !== String(ids[0].week); })[0];
+      box.appendChild(el("p", "muted", "Your " + missed.length + " missed workouts go first" + (nw ? ", and Week " + nw.week + " starts " + fmtDay(np.at[nw.id]) : "") + ". The rest follows on your usual days."));
+      box.appendChild(list);
+      var row = el("div", "btnrow");
+      var no = el("button", "btn ghost", "Cancel"); no.type = "button"; no.addEventListener("click", function () { render(); });
+      var yes = el("button", "btn", "Pick up"); yes.type = "button";
+      yes.addEventListener("click", function () { setGo(from, true); });
+      row.appendChild(no); row.appendChild(yes); box.appendChild(row);
+    });
+    box.appendChild(b);
+    return box;
   }
 
-
-  function plan() {
-    if (PL) return PL;
-    PL = { on: false, at: {} };
+  function plan() { return PL || (PL = buildPlan(null)); }
+  function buildPlan(extraGo) {
+    var PL = { on: false, at: {}, relaid: {} };
     var c = (data && data.client) || {}, st = parseISO(c.start), rule = parseDays(c.days);
     if (!st || !rule) return PL;
     PL.on = true; PL.start = isoDay(st);
@@ -1110,6 +1120,24 @@ a.wlrow { text-decoration: none; }
       for (var g = 0; j < pend.length && g < 3650; g++, dd = addDays(dd, 1))
         if (isTrain(dd) && !off[isoDay(mondayOf(dd))]) PL.at[pend[j++].id] = isoDay(dd);
     });
+    // Picked up where they left off: every workout not done or started (a move to a later day stays put)
+    // goes on the training days from that date, in program order.
+    var go = goMarks(); if (extraGo) go[extraGo] = 1;
+    Object.keys(go).sort().forEach(function (from) {
+      var pend = ss.filter(function (x) {
+        if (isDone(x.id) || isStarted(x.id)) return false;
+        var mv = movedOf(x.id); return !mv || PL.relaid[x.id] || mv < from;
+      });
+      // A new program week waits for a new calendar week (Mon to Sun), so missed workouts finish this week
+      // and the next week of the program starts the next week.
+      var dd = parseISO(from), j = 0, lastWk = null, lastMon = null;
+      for (var g = 0; j < pend.length && g < 3650; g++, dd = addDays(dd, 1)) {
+        if (!isTrain(dd) || off[isoDay(mondayOf(dd))]) continue;
+        var x = pend[j], mon = isoDay(mondayOf(dd));
+        if (rule.days && lastWk != null && String(x.week) !== lastWk && mon === lastMon) continue;
+        PL.at[x.id] = isoDay(dd); PL.relaid[x.id] = 1; lastWk = String(x.week); lastMon = mon; j++;
+      }
+    });
     return PL;
   }
   // A schedule change (a move, a pushed week) made on this phone wins until it has reached the sheet and the
@@ -1129,7 +1157,7 @@ a.wlrow { text-decoration: none; }
       var lg = logs[id], rem = remote()[id];
       return (hasLocal(id) ? lg.date : rem && rem.date) || "";
     }
-    return movedOf(id) || plannedOf(id);
+    return (plan().relaid[id] ? "" : movedOf(id)) || plannedOf(id);
   }
   function isMissed(id) { var x = model().byId[id]; if (x && x.opt) return false; return plan().on && !isDone(id) && !isStarted(id) && dateOf(id) && dateOf(id) < isoDay(); }
   function upcoming() {
