@@ -351,7 +351,7 @@ a.wlrow { text-decoration: none; }
 <script>
 (function () {
   "use strict";
-  var VERSION = "41";
+  var VERSION = "42";
 
   // Sample program for ?demo, so anyone can try the app without a coach's sheet.
   var DEMO_DATA = {
@@ -581,9 +581,14 @@ a.wlrow { text-decoration: none; }
     return !!(r && (r.status === "Done" || r.minutes || r.order.some(function (n) { return r.ex[n].some(function (x) { return x.done; }); })));
   }
   // This phone's copy wins once it has anything (including a reset) over what the sheet sent.
+  // Exception: the sheet has it as Done, this phone doesn't, and this phone's copy is older than the last sheet
+  // read (finished on another device, or an old copy left from opening the link before).
   function hasLocal(id) {
     var lg = logs[id];
-    return !!(lg && (lg.status || lg.cleared || anyChecked(lg)));
+    if (!(lg && (lg.status || lg.cleared || anyChecked(lg)))) return false;
+    var r = remote()[id];
+    if (r && r.status === "Done" && lg.status !== "Done" && sheetWins(id, lg)) return false;
+    return true;
   }
   function isDone(id) {
     if (hasLocal(id)) return logs[id].status === "Done";
@@ -693,6 +698,7 @@ a.wlrow { text-decoration: none; }
   }
   var syncTimer = null, seq = 0;
   function queueSync(id, now) {
+    if (logs[id]) logs[id].at = Date.now();
     queue[id] = ++seq + Date.now();
     save(QKEY, queue);
     clearTimeout(syncTimer);
@@ -750,6 +756,8 @@ a.wlrow { text-decoration: none; }
         Object.keys(logs).forEach(function (id) { if (logs[id].cleared && !queue[id] && !remoteStarted(id)) delete logs[id].cleared; });
         save(DKEY, data);
         brand();
+        // An old copy on this phone of a workout the sheet now has as Done: redraw so the sheet's copy shows.
+        if (!changed) changed = Object.keys(logs).some(function (id) { var r = remote()[id]; return r && r.status === "Done" && logs[id].status !== "Done" && !hasLocal(id); });
         if (changed && !quiet && !typing()) render();
         // While the app is open, redraw in place and keep the scroll position; wait if a timer or the keypad is up.
         else if (changed && quiet && !busy()) { var y = window.scrollY; render(); window.scrollTo(0, y); }
