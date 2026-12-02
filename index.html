@@ -42,7 +42,9 @@ window.APP_SETTINGS = {
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pre-Trek">
 <meta name="theme-color" content="#0E1115">
-<style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;padding:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.wlog .wlrow { display: grid; grid-template-columns: 64px 1fr; align-items: baseline; gap: 14px; width: 100%; background: none; border: none; border-top: 1px solid var(--line); padding: 14px 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+<style>
+/* No double-tap zoom (taps register right away); pinch zoom still works. */
+html, body, * { touch-action: manipulation; }:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;padding:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.wlog .wlrow { display: grid; grid-template-columns: 64px 1fr; align-items: baseline; gap: 14px; width: 100%; background: none; border: none; border-top: 1px solid var(--line); padding: 14px 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
 .wlog h3 + .wlrow { border-top: none; }
 .wld { display: flex; flex-direction: column; gap: 3px; }
 .wld .md { font-weight: 700; }
@@ -680,7 +682,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   var ONE_RM = Object.assign({}, ONE_RM_PLAN, recall("wr-1rm") || {});
   var TM = Object.assign({}, TM_PLAN, recall("wr-tm") || {});
   // Shown at the bottom of the Maxes tab; bump it with every update so it's easy to tell which version a phone has.
-  var APP_VERSION = "51 · Nov 30";
+  var APP_VERSION = "52 · Dec 2";
   var TM_NAMES = { squat: "Back squat", bench: "Bench press", trap: "Trap bar deadlift", press: "Strict press", clean: "Power clean" };
   var BARBELL = { squat: true, bench: true, press: true, clean: true };
 
