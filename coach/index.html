@@ -351,7 +351,7 @@ a.wlrow { text-decoration: none; }
 <script>
 (function () {
   "use strict";
-  var VERSION = "42";
+  var VERSION = "43";
 
   // Sample program for ?demo, so anyone can try the app without a coach's sheet.
   var DEMO_DATA = {
@@ -728,7 +728,7 @@ a.wlrow { text-decoration: none; }
   function setSync(s) {
     syncState = s;
     // Silent when saving works; only problems show.
-    var t = { offline: "Offline · will send later", error: "Couldn't save · will retry", badlink: "Link not active" }[s] || "";
+    var t = { error: "Couldn't save · will retry", badlink: "Link not active" }[s] || "";
     if (DEMO) t = "";
     var e = document.getElementById("sync");
     e.textContent = t;
@@ -1528,8 +1528,6 @@ a.wlrow { text-decoration: none; }
       var t = el("div", "sst"); t.appendChild(el("span", "ssl", x[0])); t.appendChild(el("span", "ssv", x[1])); g.appendChild(t);
     });
     c.appendChild(g);
-    var vl = st.vol ? volumeLine(st.vol) : "";
-    if (vl) c.appendChild(el("p", "muted small", vl));
     if (st.best.length) {
       var hi = el("div", "sumbest"); hi.appendChild(el("div", "eyebrow", "Heaviest yet"));
       st.best.forEach(function (b) { var r = el("div", "sbrow"); r.appendChild(el("span", null, b.n)); r.appendChild(el("span", "m", b.txt)); hi.appendChild(r); });
