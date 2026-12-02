@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,6 +14,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>
+/* No zooming: no double-tap zoom and no pinch zoom. */
+html, body, * { touch-action: pan-x pan-y; }
 /* Client workout app. The program comes from the coach's Google Sheet; logged sets go back to it. */
 :root {
   --bg: #EDEFF2; --surface: #FFFFFF; --sunk: #F4F5F7; --ink: #14181D; --muted: #5A636F; --line: #D6DBE1;
@@ -349,9 +351,14 @@ a.wlrow { text-decoration: none; }
   <button type="button" data-v="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>History</button>
 </nav>
 <script>
+// No pinch zoom. iPhone Safari ignores user-scalable=no, so block the gesture itself.
+(function () {
+  ["gesturestart", "gesturechange", "gestureend"].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
+  document.addEventListener("touchmove", function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+})();
 (function () {
   "use strict";
-  var VERSION = "43";
+  var VERSION = "44";
 
   // Sample program for ?demo, so anyone can try the app without a coach's sheet.
   var DEMO_DATA = {
