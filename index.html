@@ -687,7 +687,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   var ONE_RM = Object.assign({}, ONE_RM_PLAN, recall("wr-1rm") || {});
   var TM = Object.assign({}, TM_PLAN, recall("wr-tm") || {});
   // Shown at the bottom of the Maxes tab; bump it with every update so it's easy to tell which version a phone has.
-  var APP_VERSION = "53 · Dec 2";
+  var APP_VERSION = "54 · Dec 4";
   var TM_NAMES = { squat: "Back squat", bench: "Bench press", trap: "Trap bar deadlift", press: "Strict press", clean: "Power clean" };
   var BARBELL = { squat: true, bench: true, press: true, clean: true };
 
@@ -938,7 +938,16 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
           { k: "sideplank", n: "Side plank", rx: "3 × 30 sec each side" },
           { k: "pallof", n: "Pallof press", rx: "3 × 10 each side" } ] },
         { t: "D", name: "Conditioning · 15–20 min", rest: "", items: [
-          { k: "cond", n: "1 min on, 1 min off", rx: "", note: "Alternate Echo bike and Ski erg. Hard but steady on the work minutes.", log: "score", ph: "total cals", timer: { type: "intervals", work: 60, rest: 60, rounds: 10, labels: ["Echo bike", "Ski erg"], restLabel: "Off" } } ] } ] }
+          { k: "cond", n: "1 min on, 1 min off", rx: "", note: "Alternate Echo bike and Ski erg. Hard but steady on the work minutes.", log: "score", ph: "total cals", timer: { type: "intervals", work: 60, rest: 60, rounds: 10, labels: ["Echo bike", "Ski erg"], restLabel: "Off" } } ] } ] },
+    { id: "x-2026-12-04", date: "2026-12-04", title: "Bench + Pulldown", time: "Friday", dur: "about 45 min",
+      warm: "3 min easy Ski erg or rower. Band pull-apart × 15. Empty-bar bench × 10.",
+      note: "Moderate on purpose: you went to 85% on Wednesday. Leave 2 reps in the tank on every set.",
+      blocks: [
+        { t: "A", name: "Superset × 4", rest: "Rest 2 min after the pair", items: [
+          { k: "bench", n: "Bench press", main: "bench", sets: [[6,70],[6,75],[6,75],[6,75]], log: "top" },
+          { k: "latpd", n: "Lat pulldown", rx: "4 × 10", note: "Full stretch at the top, elbows down to your ribs.", log: "load" } ] },
+        { t: "B", name: "Recovery", rest: "", items: [
+          { k: "sauna", n: "Sauna", rx: "15 min", note: "About 160°F. Water before and after." } ] } ] }
   ];
   function extraById(id) { for (var i = 0; i < EXTRA.length; i++) if (EXTRA[i].id === id) return withAbs(EXTRA[i], EXTRA[i].warm); return null; }
 
@@ -1284,10 +1293,10 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     for (var l = 1; l <= 4; l++) {
       var now = liftDayIdx(w, l), at = [];
       d.forEach(function (ents, di) { ents.forEach(function (e) { if (e.kind === "lift" && e.lift === l) at.push(di); }); });
-      if (at.length === 1 && at[0] === now) continue;
+      if (at.length === 1 && at[0] === now && doneAway(w, l) == null) continue;
       d.forEach(function (ents, di) { d[di] = ents.filter(function (e) { return !(e.kind === "lift" && e.lift === l); }); });
       at.forEach(function (di) { if (di !== now) lost[di] = true; });
-      d[now].push({ kind: "lift", lift: l });
+      if (doneAway(w, l) == null) d[now].push({ kind: "lift", lift: l });
     }
     d.lost = lost;
     return d;
@@ -1468,6 +1477,14 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
       if (m && Math.round((parseISO(m) - parseISO(w.start)) / 86400000) >= 7) return 14;
     }
     return 7;
+  }
+  // A lift finished on a date outside its week (say, done before the week was pushed back): the offset of
+  // that date from the week's start, or null when it isn't done or was done inside the week.
+  function doneAway(w, l) {
+    var lg = (typeof drafts !== "undefined" && drafts[docId(w, l)]) || (typeof logs !== "undefined" && logs[docId(w, l)]) || {};
+    if (!lg.done || !lg.doneAt || !WEEKS[w - 1]) return null;
+    var d = Math.round((parseISO(etDate(lg.doneAt)) - parseISO(WEEKS[w - 1].start)) / 86400000);
+    return d >= 0 && d < weekSpan(w) ? null : d;
   }
   function liftDayIdx(w, l) {
     var lg = (typeof drafts !== "undefined" && drafts[docId(w, l)]) || (typeof logs !== "undefined" && logs[docId(w, l)]) || {};
@@ -2772,7 +2789,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   // The week's lifts, in day order (each lift sits on the day it was moved to or done).
   function weekLifts(n) {
     var out = [];
-    for (var l = 1; l <= 4; l++) { var s0 = SESS[l][n - 1]; if (s0 && !s0.off) out.push({ week: n, lift: l, d: liftDayIdx(n, l), s: s0 }); }
+    for (var l = 1; l <= 4; l++) { var s0 = SESS[l][n - 1], aw = doneAway(n, l); if (s0 && !s0.off) out.push({ week: n, lift: l, d: aw != null ? aw : liftDayIdx(n, l), s: s0 }); }
     return out.sort(function (x, y) { return x.d - y.d || x.lift - y.lift; });
   }
   // Same layout as the coach app's Program tab: Week pills, then one row per lift with its status.
