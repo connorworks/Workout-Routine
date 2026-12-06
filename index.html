@@ -687,16 +687,15 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   var ONE_RM = Object.assign({}, ONE_RM_PLAN, recall("wr-1rm") || {});
   var TM = Object.assign({}, TM_PLAN, recall("wr-tm") || {});
   // Shown at the bottom of the Maxes tab; bump it with every update so it's easy to tell which version a phone has.
-  var APP_VERSION = "54 · Dec 4";
+  var APP_VERSION = "55 · Dec 6";
   var TM_NAMES = { squat: "Back squat", bench: "Bench press", trap: "Trap bar deadlift", press: "Strict press", clean: "Power clean" };
   var BARBELL = { squat: true, bench: true, press: true, clean: true };
 
   var WEEKS = [
     { n: 1, start: "2026-11-09", phase: "Base", intent: "Moderate loads. Leave about two reps in the tank on every set and dial in your working weights." },
     { n: 2, start: "2026-11-16", phase: "Build", intent: "Heavier, fewer reps. Friday and Saturday are the travel session in Napa." },
-    { n: 3, start: "2026-11-23", phase: "Build", intent: "Top of the build, in Tucson. Lifts Tuesday, Wednesday, Friday and Saturday." },
-    { n: 4, start: "2026-11-30", phase: "Test", test: true, intent: "Heavy singles on squat, bench and trap bar. Take a PR single only if 95% moves fast. These numbers set January's maxes." },
-    { n: 5, start: "2026-12-07", phase: "Taper", intent: "One light lift Monday, then the trek is your deload." }
+    { n: 3, start: "2026-11-30", phase: "Build", intent: "Top of the build." },
+    { n: 4, start: "2026-12-07", phase: "Pre-trip", intent: "Two moderate sessions before the trek: legs and trek prep Monday, upper body and sauna Tuesday. Then go hike." }
   ];
 
   var LIFT_META = {
@@ -914,6 +913,35 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
       { off: "On the O Circuit." }
     ]
   };
+  // Pre-trip week (Week 4) replaces the old Test and Taper weeks: Monday and Tuesday only, same as the Sheet.
+  [1, 2, 3, 4].forEach(function (l) { SESS[l].length = 3; });
+  SESS[1].push({ day: 0, warm: "3 min easy bike. Then 2 rounds: goblet squat × 8, hip airplane × 5 each side, walking lunge × 10.",
+    note: "Last leg day before the trek. Moderate, so your legs are fresh by Thursday.", blocks: [
+      { t: "A", name: "Strength", rest: "Rest 2 min", items: [
+        { k: "squat", n: "Back squat", main: "squat", sets: [[5,70],[5,70],[5,70]], note: "Moderate. Fast reps, nothing grindy: the trek starts Thursday.", log: "top" } ] },
+      { t: "B", name: "Trek prep · superset × 3", rest: "Rest 60–90 sec", items: [
+        { k: "stepup", n: "DB step-up, knee-height box", rx: "3 × 8 each leg", note: "Moderate weight, controlled on the way down.", log: "load" },
+        { k: "farmer", n: "Farmer carry", rx: "3 × 40 yd", log: "load" } ] },
+      { t: "C", name: "Superset × 2", rest: "Rest 60 sec", items: [
+        { k: "chin", n: "Chin-up", rx: "2 × 6–8", note: "Bodyweight, smooth reps.", log: "load" },
+        { k: "slrdl", n: "DB single-leg RDL", rx: "2 × 8 each leg", note: "Light. Balance and hamstrings.", log: "load" } ] },
+      { t: "D", name: "Trek prep · 20 min", rest: "", items: [
+        { k: "walk", n: "Incline walk", rx: "20 min", note: "Treadmill at 10–12% incline, a pace you could talk at. Wear the boots if you can." } ] } ] });
+  SESS[2].push({ day: 1, warm: "3 min easy Ski erg. Band pull-apart × 15. Empty-bar press × 10.",
+    note: "Last session before you fly: upper body only, nothing heavy, then sauna.", blocks: [
+      { t: "A", name: "Superset × 3", rest: "Rest 90 sec after the pair", items: [
+        { k: "press", n: "Strict press", main: "press", sets: [[6,70],[6,70],[6,70]], note: "Moderate.", log: "top" },
+        { k: "pullup", n: "Neutral-grip pull-up", rx: "3 × 6", log: "load" } ] },
+      { t: "B", name: "Superset × 3", rest: "Rest 60 sec", items: [
+        { k: "dbincl", n: "DB incline press", rx: "3 × 10", log: "load" },
+        { k: "csrow", n: "Chest-supported DB row", rx: "3 × 10", note: "Pause 2 seconds at the top.", log: "load" } ] },
+      { t: "C", name: "Arms · superset × 2", rest: "Rest 45 sec", items: [
+        { k: "curl", n: "DB hammer curl", rx: "2 × 12", log: "load" },
+        { k: "tri", n: "Rope pushdown", rx: "2 × 15", log: "load" } ] },
+      { t: "D", name: "Recovery", rest: "", items: [
+        { k: "sauna", n: "Sauna", rx: "15 min", note: "About 160°F. Water before and after." } ] } ] });
+  SESS[3].push({ off: "No lift this week." });
+  SESS[4].push({ off: "No lift this week." });
 
   var TRAVEL = { travel: true, title: "Travel session", dur: "about 35 min", blocks: [
     { t: "A", name: "5 rounds", rest: "Move steadily, rest as needed", items: [
@@ -1269,21 +1297,11 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
       d[5] = [{ kind: "travel", name: "Napa" }, { kind: "lift", lift: 4 }];
       d[6] = [{ kind: "travel", name: "Napa", note: "Off" }];
     }
-    if (BLOCK === "Pre-Trek" && w === 3) {
-      // Napa through Monday, then Tucson with a full gym. No Fitler classes or tennis.
-      d[0] = [{ kind: "travel", name: "Napa" }, { kind: "lift", lift: 1 }];
-      d[1] = [{ kind: "travel", name: "Tucson" }];
-      d[2] = [{ kind: "travel", name: "Tucson" }];
-      d[3] = [{ kind: "travel", name: "Tucson" }, { kind: "lift", lift: 2 }];
-      d[4] = [{ kind: "travel", name: "Tucson" }, { kind: "lift", lift: 3 }];
-      d[5] = [{ kind: "travel", name: "Tucson" }, { kind: "lift", lift: 4 }];
-      d[6] = [{ kind: "travel", name: "Tucson", note: "Off" }];
-    }
-    if (BLOCK === "Pre-Trek" && w === 5) {
-      d[3] = [{ kind: "travel", name: "Puerto Natales" }];
-      d[4] = [{ kind: "travel", name: "O Circuit trek" }];
-      d[5] = [{ kind: "travel", name: "O Circuit trek" }];
-      d[6] = [{ kind: "travel", name: "O Circuit trek" }];
+    // The trip goes by date: Puerto Natales Dec 10, then the O Circuit.
+    if (BLOCK === "Pre-Trek" && WEEKS[w - 1]) for (var td = 0; td < 7; td++) {
+      var tdi = iso(addDays(parseISO(WEEKS[w - 1].start), td));
+      if (tdi === "2026-12-10") d[td] = [{ kind: "travel", name: "Puerto Natales" }];
+      else if (tdi >= "2026-12-11" && tdi <= "2026-12-17") d[td] = [{ kind: "travel", name: "O Circuit trek" }];
     }
     // A week that runs into the next calendar week: those days get the usual weekly classes.
     for (var xd = 7; xd < weekSpan(w); xd++) d[xd] = d[xd - 7].filter(function (e) { return e.kind === "class"; });
