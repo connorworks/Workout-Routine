@@ -687,7 +687,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   var ONE_RM = Object.assign({}, ONE_RM_PLAN, recall("wr-1rm") || {});
   var TM = Object.assign({}, TM_PLAN, recall("wr-tm") || {});
   // Shown at the bottom of the Maxes tab; bump it with every update so it's easy to tell which version a phone has.
-  var APP_VERSION = "55 · Dec 6";
+  var APP_VERSION = "56 · Dec 6";
   var TM_NAMES = { squat: "Back squat", bench: "Bench press", trap: "Trap bar deadlift", press: "Strict press", clean: "Power clean" };
   var BARBELL = { squat: true, bench: true, press: true, clean: true };
 
@@ -1254,6 +1254,32 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     var y = window.scrollY; render(); window.scrollTo(0, y);
   }
 
+  // Past blocks: when a new block starts, the old one is summed up here first, so History, weigh-ins, estimated
+  // maxes and "last time" weights carry on. The sets themselves stay in the Sheet either way.
+  var PAST_KEY = "ptb-past-blocks";
+  function pastBlocks() { var p = recall(PAST_KEY); return ((p && p.blocks) || []).filter(function (b) { return b && b.block !== BLOCK; }); }
+  function bwDated() {
+    return Object.keys(bodyweight).map(function (k) {
+      var b = bodyweight[k]; if (!b || b.lb == null) return null;
+      var wk = WEEKS[(b.week || +String(k).replace(/\D/g, "")) - 1];
+      return { date: b.updatedAt ? etDate(b.updatedAt) : (wk ? wk.start : today), lb: b.lb };
+    }).filter(Boolean);
+  }
+  function summarizeBlock() {
+    var ids = loggedIds(), names = {}, lifts = {};
+    var sessions = ids.map(function (id) {
+      var st = statsOf(id), lg = logs[id] || {};
+      var s = sessDef(id);
+      if (s && s.blocks) s.blocks.forEach(function (b) { b.items.forEach(function (it) { names[normName(it.n)] = it.n; }); });
+      return { id: id, date: sessDate(id), title: sessTitle(id), minutes: lg.minutes || 0, vol: st.vol, reps: st.reps, done: !!lg.done };
+    });
+    Object.keys(names).forEach(function (k) {
+      var last = lastLogged(names[k]), hist = liftHistory(names[k]).filter(function (e) { return e.id; }).slice(0, 8).map(function (e) { return { date: e.date, n: e.n, txt: e.txt }; });
+      if (last || hist.length) lifts[k] = { last: last, hist: hist };
+    });
+    return { block: BLOCK, savedAt: new Date().toISOString(), sessions: sessions, bw: bwDated(), best: bestE1rm(), lifts: lifts };
+  }
+
   // A new block name on "Program · Weeks": this block's logs on the phone move aside under its name (the Sheet
   // keeps them too), the log starts fresh, and the app reloads into the new block. It waits until every logged
   // set has reached the Sheet, and never switches mid-workout; it tries again the next time the app opens.
@@ -1262,6 +1288,9 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     var sync = window.WRSync;
     if (sync && sync.pending && sync.pending() > 0) { sync.flush(); return; }
     try {
+      var sum = summarizeBlock(), pb = recall(PAST_KEY) || { blocks: [] };
+      pb.blocks = (pb.blocks || []).filter(function (b) { return b.block !== BLOCK; }).concat([sum]);
+      store(PAST_KEY, pb);
       var cur = localStorage.getItem("ptb-db-v1");
       if (cur) localStorage.setItem("ptb-db-archive-" + BLOCK, cur);
       var keepRuns = {}; try { keepRuns = (JSON.parse(cur) || {}).runs || {}; } catch (e) {}
@@ -1357,6 +1386,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
         });
       });
     });
+    if (!best && typeof pastBlocks === "function") pastBlocks().forEach(function (pb) { var x = (pb.lifts || {})[key]; if (x && x.last && (!best || (x.last.t || "") > (best.t || ""))) best = x.last; });
     return best;
   }
   // Coaching cues: tap an exercise name to see them. First pattern that matches the name wins.
@@ -1437,6 +1467,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
         if (t) out.push({ id: id, date: sessDate(id), n: it.n, txt: t, it: it });
       }); });
     });
+    pastBlocks().slice().reverse().forEach(function (pb) { var x = (pb.lifts || {})[key]; if (x) (x.hist || []).forEach(function (e) { out.push({ date: e.date, n: e.n, txt: e.txt + " · " + pb.block }); }); });
     return out;
   }
   function histList(entries, label) {
@@ -2939,6 +2970,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
         });
       }); });
     });
+    pastBlocks().forEach(function (pb) { Object.keys(pb.best || {}).forEach(function (k) { var x = pb.best[k]; if (x && (!best[k] || x.e > best[k].e)) best[k] = x; }); });
     return best;
   }
 
@@ -2946,11 +2978,14 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     var ids = loggedIds();
     var all = { vol: 0, reps: 0, n: 0 };
     ids.forEach(function (id) { var st = statsOf(id); all.vol += st.vol; all.reps += st.reps; if (logs[id].done) all.n++; });
+    var past = [];
+    pastBlocks().forEach(function (pb) { (pb.sessions || []).forEach(function (x) { past.push(Object.assign({ block: pb.block }, x)); }); });
+    past.forEach(function (x) { all.vol += x.vol || 0; all.reps += x.reps || 0; if (x.done) all.n++; });
     var acts = actList();
 
-    // Lifetime
-    if (ids.length) {
-      var first = ids.map(sessDate).sort()[0];
+    // Lifetime (every block)
+    if (ids.length || past.length) {
+      var first = ids.map(sessDate).concat(past.map(function (x) { return x.date; })).filter(Boolean).sort()[0];
       var c1 = el("section", "hcard");
       c1.appendChild(el("h3", null, "Lifetime"));
       c1.appendChild(el("p", "hsub", "Since " + longDay(parseISO(first))));
@@ -2963,13 +2998,16 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     }
 
     // Body weight
-    var bwk = Object.keys(bodyweight).filter(function (k) { return bodyweight[k] && bodyweight[k].lb != null; }).sort();
+    // Weigh-ins from every block, oldest to newest.
+    var bwl = [];
+    pastBlocks().forEach(function (pb) { (pb.bw || []).forEach(function (x) { bwl.push(x); }); });
+    bwl = bwl.concat(bwDated()).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
     var c6 = el("section", "hcard");
     c6.appendChild(el("h3", null, "Weigh-ins"));
-    if (!bwk.length) c6.appendChild(el("p", "muted", "No weigh-ins yet. Log one on the Week tab. Goal: 180, slowly."));
+    if (!bwl.length) c6.appendChild(el("p", "muted", "No weigh-ins yet. Log one on the Week tab. Goal: 180, slowly."));
     else {
       var g6 = el("div", "stats");
-      var firstB = bodyweight[bwk[0]].lb, lastB = bodyweight[bwk[bwk.length - 1]].lb;
+      var firstB = bwl[0].lb, lastB = bwl[bwl.length - 1].lb;
       g6.appendChild(statBlock("Latest", String(lastB)));
       g6.appendChild(statBlock("Change", (lastB - firstB > 0 ? "+" : "") + (Math.round((lastB - firstB) * 10) / 10)));
       g6.appendChild(statBlock("To goal", String(Math.round((lastB - 180) * 10) / 10)));
@@ -2981,6 +3019,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     var items = [];
     ids.forEach(function (id) { items.push({ date: sessDate(id), id: id }); });
     acts.forEach(function (a) { items.push({ date: a.date, act: a }); });
+    past.forEach(function (x) { if (x.date) items.push({ date: x.date, past: x }); });
     items.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || (a.act ? 1 : -1); });
     var c7 = el("section", "hcard wlog");
     c7.appendChild(el("h3", null, "Sessions"));
@@ -2992,6 +3031,18 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
         if (k === "Run" && a.mi > 0) { bits.push(a.mi + " mi"); if (a.sec > 0) { bits.push(fmtDur(a.sec)); bits.push(fmtDur(a.sec / a.mi) + "/mi"); } }
         else if (a.minutes) bits.push(a.minutes + " min");
         c7.appendChild(histRow(a.date, a.name || k, k, bits.join(" · "), function () { openAct(a); }));
+        return;
+      }
+      if (x.past) {
+        // A past block's session: the block name, and its minutes and volume underneath when tapped.
+        var p = x.past, pb2 = [];
+        if (p.minutes) pb2.push(p.minutes + " min");
+        if (p.vol) pb2.push(bigNum(p.vol) + " lb");
+        var row = histRow(p.date, p.title, p.block, "", function () {
+          var sub = row.querySelector(".pastsub");
+          if (sub) sub.remove(); else if (pb2.length) row.querySelector(".wlt").appendChild(el("span", "wls pastsub", pb2.join(" · ") + (p.done ? "" : " · not finished")));
+        });
+        c7.appendChild(row);
         return;
       }
       var id = x.id, lg = logs[id];
