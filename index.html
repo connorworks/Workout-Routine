@@ -687,7 +687,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   var ONE_RM = Object.assign({}, ONE_RM_PLAN, recall("wr-1rm") || {});
   var TM = Object.assign({}, TM_PLAN, recall("wr-tm") || {});
   // Shown at the bottom of the Maxes tab; bump it with every update so it's easy to tell which version a phone has.
-  var APP_VERSION = "56 · Dec 6";
+  var APP_VERSION = "57 · Dec 8";
   var TM_NAMES = { squat: "Back squat", bench: "Bench press", trap: "Trap bar deadlift", press: "Strict press", clean: "Power clean" };
   var BARBELL = { squat: true, bench: true, press: true, clean: true };
 
@@ -927,19 +927,16 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
         { k: "slrdl", n: "DB single-leg RDL", rx: "2 × 8 each leg", note: "Light. Balance and hamstrings.", log: "load" } ] },
       { t: "D", name: "Trek prep · 20 min", rest: "", items: [
         { k: "walk", n: "Incline walk", rx: "20 min", note: "Treadmill at 10–12% incline, a pace you could talk at. Wear the boots if you can." } ] } ] });
-  SESS[2].push({ day: 1, warm: "3 min easy Ski erg. Band pull-apart × 15. Empty-bar press × 10.",
-    note: "Last session before you fly: upper body only, nothing heavy, then sauna.", blocks: [
-      { t: "A", name: "Superset × 3", rest: "Rest 90 sec after the pair", items: [
-        { k: "press", n: "Strict press", main: "press", sets: [[6,70],[6,70],[6,70]], note: "Moderate.", log: "top" },
-        { k: "pullup", n: "Neutral-grip pull-up", rx: "3 × 6", log: "load" } ] },
-      { t: "B", name: "Superset × 3", rest: "Rest 60 sec", items: [
-        { k: "dbincl", n: "DB incline press", rx: "3 × 10", log: "load" },
-        { k: "csrow", n: "Chest-supported DB row", rx: "3 × 10", note: "Pause 2 seconds at the top.", log: "load" } ] },
-      { t: "C", name: "Arms · superset × 2", rest: "Rest 45 sec", items: [
-        { k: "curl", n: "DB hammer curl", rx: "2 × 12", log: "load" },
-        { k: "tri", n: "Rope pushdown", rx: "2 × 15", log: "load" } ] },
-      { t: "D", name: "Recovery", rest: "", items: [
-        { k: "sauna", n: "Sauna", rx: "15 min", note: "About 160°F. Water before and after." } ] } ] });
+  SESS[2].push({ day: 1, warm: "3 min easy bike or Ski erg. Band pull-apart × 15.",
+    note: "Quick one after boxing: about 25 minutes and no overhead pressing. Sauna if you have time.", blocks: [
+      { t: "A", name: "Superset × 3", rest: "Rest 60 sec after the pair", items: [
+        { k: "pullup", n: "Neutral-grip pull-up", rx: "3 × 6", note: "Smooth reps.", log: "load" },
+        { k: "dbincl", n: "DB incline press", rx: "3 × 10", note: "Moderate. Your shoulders already worked in boxing.", log: "load" } ] },
+      { t: "B", name: "Superset × 2", rest: "Rest 45 sec", items: [
+        { k: "csrow", n: "Chest-supported DB row", rx: "2 × 12", note: "Pause 2 seconds at the top.", log: "load" },
+        { k: "curl", n: "DB hammer curl", rx: "2 × 12", log: "load" } ] },
+      { t: "C", name: "Recovery", rest: "", items: [
+        { k: "sauna", n: "Sauna", rx: "10 min", note: "Optional. Water before and after." } ] } ] });
   SESS[3].push({ off: "No lift this week." });
   SESS[4].push({ off: "No lift this week." });
 
