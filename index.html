@@ -521,6 +521,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
 
 /* Move day */
 .move { display: flex; flex-direction: column; gap: 8px; }
+.mvlinks { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; }
 .mvpane { display: flex; flex-direction: column; gap: 6px; }
 .mvnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mvlab { font-size: 13px; font-weight: 700; color: var(--muted); text-align: center; flex: 1; }
@@ -694,7 +695,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   var ONE_RM = Object.assign({}, ONE_RM_PLAN, recall("wr-1rm") || {});
   var TM = Object.assign({}, TM_PLAN, recall("wr-tm") || {});
   // Shown at the bottom of the Maxes tab; bump it with every update so it's easy to tell which version a phone has.
-  var APP_VERSION = "61 · Dec 19";
+  var APP_VERSION = "62 · Dec 19";
   var TM_NAMES = { squat: "Back squat", bench: "Bench press", trap: "Trap bar deadlift", press: "Strict press", clean: "Power clean" };
   var BARBELL = { squat: true, bench: true, press: true, clean: true };
 
@@ -2232,12 +2233,14 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     next.addEventListener("click", function () { wk++; draw(); });
     draw();
     t.addEventListener("click", function () { pane.hidden = !pane.hidden; t.setAttribute("aria-expanded", String(!pane.hidden)); });
-    box.appendChild(t);
+    // The two links sit side by side on one line.
+    var links = el("div", "mvlinks");
+    links.appendChild(t); box.appendChild(links);
     // Not done and not already today: one tap to do it today, whatever week it's in.
     if (!fin && curISO !== today) {
       var tb = el("button", "linkbtn", "Move to today"); tb.type = "button";
       tb.addEventListener("click", function () { editLog(id, function (d) { d.moved = today; }, true); sel = null; nowPick = pick; render(); });
-      box.appendChild(document.createTextNode(" · ")); box.appendChild(tb);
+      links.appendChild(tb);
     }
     box.appendChild(pane);
     return box;
