@@ -520,6 +520,12 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
 
 /* Move day */
 .move { display: flex; flex-direction: column; gap: 8px; }
+.mvpane { display: flex; flex-direction: column; gap: 6px; }
+.mvnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mvlab { font-size: 13px; font-weight: 700; color: var(--muted); text-align: center; flex: 1; }
+.mvarrow { width: 40px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--sunk); font-size: 20px; line-height: 1; cursor: pointer; color: inherit; }
+.mvarrow:disabled { opacity: .35; cursor: default; }
+.mvd.istoday:not([aria-pressed="true"]) { border-color: var(--accent); }
 .mvdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .mvd { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 6px 0; min-height: 48px; border-radius: 10px; border: 1px solid var(--line); background: var(--sunk); cursor: pointer; font-weight: 700; font-size: 13px; }
 .mvd small { font-family: var(--mono); font-weight: 400; color: var(--muted); font-size: 12px; }
@@ -687,7 +693,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   var ONE_RM = Object.assign({}, ONE_RM_PLAN, recall("wr-1rm") || {});
   var TM = Object.assign({}, TM_PLAN, recall("wr-tm") || {});
   // Shown at the bottom of the Maxes tab; bump it with every update so it's easy to tell which version a phone has.
-  var APP_VERSION = "59 · Dec 8";
+  var APP_VERSION = "60 · Dec 19";
   var TM_NAMES = { squat: "Back squat", bench: "Bench press", trap: "Trap bar deadlift", press: "Strict press", clean: "Power clean" };
   var BARBELL = { squat: true, bench: true, press: true, clean: true };
 
@@ -1525,21 +1531,29 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     }
     return 7;
   }
-  // A lift finished on a date outside its week (say, done before the week was pushed back): the offset of
-  // that date from the week's start, or null when it isn't done or was done inside the week.
+  // A lift done or moved to a date outside its own week (say, Week 2's Lift 3 done in Week 1): the offset of
+  // that date from the week's start, or null when it sits inside its week.
   function doneAway(w, l) {
     var lg = (typeof drafts !== "undefined" && drafts[docId(w, l)]) || (typeof logs !== "undefined" && logs[docId(w, l)]) || {};
-    if (!lg.done || !lg.doneAt || !WEEKS[w - 1]) return null;
-    var d = Math.round((parseISO(etDate(lg.doneAt)) - parseISO(WEEKS[w - 1].start)) / 86400000);
+    var m = lg.done && lg.doneAt ? etDate(lg.doneAt) : lg.moved;
+    if (!m || !WEEKS[w - 1]) return null;
+    var d = Math.round((parseISO(m) - parseISO(WEEKS[w - 1].start)) / 86400000);
     return d >= 0 && d < weekSpan(w) ? null : d;
+  }
+  // A lift from any week that was done or moved to this date, outside its own week.
+  function awayOn(date) {
+    for (var w = 1; w <= WEEKS.length; w++) for (var l = 1; l <= 4; l++) {
+      var s = SESS[l] && SESS[l][w - 1], a = doneAway(w, l);
+      if (s && !s.off && a != null && iso(addDays(parseISO(WEEKS[w - 1].start), a)) === date) return { week: w, lift: l };
+    }
+    return null;
   }
   function liftDayIdx(w, l) {
     var lg = (typeof drafts !== "undefined" && drafts[docId(w, l)]) || (typeof logs !== "undefined" && logs[docId(w, l)]) || {};
     // A finished session sits on the day it was done; otherwise a manual move wins.
     var m = lg.done && lg.doneAt ? etDate(lg.doneAt) : lg.moved;
-    var span = weekSpan(w);
-    if (m) { var d = Math.round((parseISO(m) - parseISO(WEEKS[w - 1].start)) / 86400000); if (d >= 0 && d < span) return d; }
-    if (lg.moved) { var d2 = Math.round((parseISO(lg.moved) - parseISO(WEEKS[w - 1].start)) / 86400000); if (d2 >= 0 && d2 < span) return d2; }
+    // Any date counts, even one in another week (offsets below 0 or past the week's end).
+    if (m) return Math.round((parseISO(m) - parseISO(WEEKS[w - 1].start)) / 86400000);
     return planDay(w, l);
   }
   // The day the plan puts a lift on: the session's own day (0 = Mon ... 5 = Sat), else the lift's usual day.
@@ -1564,7 +1578,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   }
   function expandSets(it) {
     var out = [];
-    it.sets.forEach(function (s) { out.push({ r: s[0], p: s[1], bo: false }); });
+    (it.sets || []).forEach(function (s) { out.push({ r: s[0], p: s[1], bo: false }); });
     (it.backoff || []).forEach(function (s) { out.push({ r: s[0], p: s[1], bo: true }); });
     return out;
   }
@@ -1577,6 +1591,10 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   var today = todayET();
   function pickNow() {
     for (var x = 0; x < EXTRA.length; x++) if (EXTRA[x].date === today) return { extra: EXTRA[x].id };
+    // The workout running right now, when it's on today, stays on Today.
+    var rm = typeof running !== "undefined" && running && running.id && String(running.id).match(/^w(\d+)-l(\d+)$/);
+    if (rm && WEEKS[+rm[1] - 1] && iso(liftDate(+rm[1], +rm[2])) === today) return { week: +rm[1], lift: +rm[2] };
+    var aw = awayOn(today); if (aw) return aw;
     var week = 1;
     for (var i = WEEKS.length - 1; i >= 0; i--) { if (today >= WEEKS[i].start) { week = WEEKS[i].n; break; } }
     var dayIdx = Math.round((parseISO(today) - parseISO(WEEKS[week - 1].start)) / 86400000);
@@ -1826,6 +1844,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
   function isRestDay(te) {
     if (running && running.id) return false;
     for (var x = 0; x < EXTRA.length; x++) if (EXTRA[x].date === today) return false;
+    if (awayOn(today)) return false;
     if (!te) return true;
     return !te.ents.some(function (e) { if (e.kind !== "lift") return false; var s = SESS[e.lift][te.week - 1]; return s && !s.off; });
   }
@@ -1868,9 +1887,7 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     var vb = el("button", "btn ghost", "Preview"); vb.type = "button";
     vb.addEventListener("click", function () { sel = { week: nx.week, lift: nx.lift }; render(); window.scrollTo(0, 0); });
     row.appendChild(vb);
-    // A lift can only move within its own week, so Do it today shows when today is in that week.
-    var ws = WEEKS[nx.week - 1].start, ti = Math.round((parseISO(today) - parseISO(ws)) / 86400000);
-    if (ti >= 0 && ti < weekSpan(nx.week)) {
+    {
       var nb = el("button", "btn", "Do it today"); nb.type = "button";
       nb.addEventListener("click", function () { var p = { week: nx.week, lift: nx.lift }; editLog(docId(p.week, p.lift), function (d) { d.moved = today; }, true); sel = null; nowPick = p; render(); window.scrollTo(0, 0); });
       row.appendChild(nb);
@@ -2165,41 +2182,63 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     return card;
   }
 
+  // Move a workout to any day: the arrows step back or forward a week at a time.
   // A finished workout (in Edit) moves to the day it was really done, up to today.
   function moveBox(pick) {
     var w = WEEKS[pick.week - 1], id = docId(pick.week, pick.lift), cur = liftDayIdx(pick.week, pick.lift), def = planDay(pick.week, pick.lift);
     var fin = currentLog(id).done && currentLog(id).doneAt;
+    var curISO = iso(addDays(parseISO(w.start), cur)), defISO = iso(addDays(parseISO(w.start), def));
     var box = el("div", "move");
     var t = el("button", "linkbtn", fin || cur === def ? "Move to another day" : "Moved to " + longDay(addDays(parseISO(w.start), cur)) + " · change");
     t.type = "button"; t.setAttribute("aria-expanded", "false");
-    var row = el("div", "mvdays"); row.hidden = true;
-    for (var i = 0; i < 7; i++) (function (i) {
-      var dt = addDays(parseISO(w.start), i);
-      var b = el("button", "mvd"); b.type = "button";
-      b.setAttribute("aria-pressed", String(i === cur));
-      b.appendChild(el("span", null, DOW[i])); b.appendChild(el("small", null, String(dt.getUTCDate())));
-      if (i === def) b.title = "Planned day";
-      if (fin && iso(dt) > today) b.disabled = true;
-      b.addEventListener("click", function () {
-        if (fin) {
-          // Same time of day, on the chosen date; the calendar, history and Sheet all follow doneAt.
-          editLog(id, function (d) { d.doneAt = new Date(Date.parse(d.doneAt) + Math.round((parseISO(iso(dt)) - parseISO(etDate(d.doneAt))) / 86400000) * 86400000).toISOString(); }, true);
-          sel = pick; // keep this workout open even if it no longer belongs on Today
-        } else editLog(id, function (d) { if (i === def) delete d.moved; else d.moved = iso(dt); }, true);
-        render();
-      });
-      row.appendChild(b);
-    })(i);
-    t.addEventListener("click", function () { row.hidden = !row.hidden; t.setAttribute("aria-expanded", String(!row.hidden)); });
+    var pane = el("div", "mvpane"); pane.hidden = true;
+    // Weeks run Monday to Sunday; open on the week the workout sits in now.
+    var mon0 = addDays(parseISO(curISO), -((parseISO(curISO).getUTCDay() + 6) % 7)), wk = 0;
+    var nav = el("div", "mvnav");
+    var prev = el("button", "mvarrow", "‹"); prev.type = "button"; prev.setAttribute("aria-label", "Earlier week");
+    var next = el("button", "mvarrow", "›"); next.type = "button"; next.setAttribute("aria-label", "Later week");
+    var lab = el("span", "mvlab");
+    nav.appendChild(prev); nav.appendChild(lab); nav.appendChild(next);
+    var row = el("div", "mvdays");
+    pane.appendChild(nav); pane.appendChild(row);
+    function fmt(dt) { return dt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); }
+    function draw() {
+      var mon = addDays(mon0, 7 * wk), pw = null;
+      WEEKS.forEach(function (x) { var o = Math.round((mon - parseISO(x.start)) / 86400000); if (o >= 0 && o < 7) pw = x.n; });
+      lab.textContent = fmt(mon) + " – " + fmt(addDays(mon, 6)) + (pw ? " · Week " + pw : "");
+      next.disabled = fin && iso(addDays(mon, 7)) > today;
+      row.innerHTML = "";
+      for (var i = 0; i < 7; i++) (function (dt) {
+        var di = iso(dt);
+        var b = el("button", "mvd"); b.type = "button";
+        b.setAttribute("aria-pressed", String(di === curISO));
+        b.appendChild(el("span", null, DOW[i])); b.appendChild(el("small", null, String(dt.getUTCDate())));
+        if (di === defISO) { b.title = "Planned day"; b.classList.add("plan"); }
+        if (di === today) b.classList.add("istoday");
+        if (fin && di > today) b.disabled = true;
+        b.addEventListener("click", function () {
+          if (fin) {
+            // Same time of day, on the chosen date; the calendar, history and Sheet all follow doneAt.
+            editLog(id, function (d) { d.doneAt = new Date(Date.parse(d.doneAt) + Math.round((parseISO(di) - parseISO(etDate(d.doneAt))) / 86400000) * 86400000).toISOString(); }, true);
+          } else editLog(id, function (d) { if (di === defISO) delete d.moved; else d.moved = di; }, true);
+          sel = pick; // keep this workout open wherever it lands
+          render();
+        });
+        row.appendChild(b);
+      })(addDays(mon, i));
+    }
+    prev.addEventListener("click", function () { wk--; draw(); });
+    next.addEventListener("click", function () { wk++; draw(); });
+    draw();
+    t.addEventListener("click", function () { pane.hidden = !pane.hidden; t.setAttribute("aria-expanded", String(!pane.hidden)); });
     box.appendChild(t);
-    // Not done, and today falls in this lift's week on another day: one tap to do it today.
-    var ti = Math.round((parseISO(today) - parseISO(w.start)) / 86400000);
-    if (!fin && ti >= 0 && ti <= 6 && ti !== cur) {
+    // Not done and not already today: one tap to do it today, whatever week it's in.
+    if (!fin && curISO !== today) {
       var tb = el("button", "linkbtn", "Move to today"); tb.type = "button";
       tb.addEventListener("click", function () { editLog(id, function (d) { d.moved = today; }, true); sel = null; nowPick = pick; render(); });
       box.appendChild(document.createTextNode(" · ")); box.appendChild(tb);
     }
-    box.appendChild(row);
+    box.appendChild(pane);
     return box;
   }
 
@@ -2574,6 +2613,12 @@ input.w { width: 88px; } input.r { width: 64px; } input.s { width: 200px; max-wi
     running = { id: id, start: Date.now() };
     store("ptb-running", running);
     requestWake();
+    // Starting a workout means doing it today: move it here if it's planned for another day.
+    var m = id.match(/^w(\d+)-l(\d+)$/);
+    if (m && !currentLog(id).done && iso(liftDate(+m[1], +m[2])) !== today) {
+      editLog(id, function (d) { d.moved = today; }, true);
+      sel = null; render(); tickElapsed(); return;
+    }
     var rb = document.getElementById("runbox");
     if (rb) rb.parentNode.replaceChild(runBox(id), rb);
     tickElapsed();
